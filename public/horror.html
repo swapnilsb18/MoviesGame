@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Horror Movies — Movie Quiz</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>👻 Horror Movies</header>
+  <main style="padding:24px; max-width:1000px; margin:0 auto;">
+    <section id="add-movie" style="margin-bottom:28px; background:rgba(255,255,255,0.02); padding:16px; border-radius:8px;">
+      <h2>Add a Horror Movie</h2>
+      <form id="movieForm">
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <input name="name" id="name" placeholder="Movie name" required style="flex:1; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:white;">
+          <input type="file" name="poster" id="poster" accept="image/*" style="padding:10px;">
+          <button type="submit" style="padding:10px 16px; border-radius:6px; border:none; background:linear-gradient(90deg,#ff416c,#ff4b2b); color:white; cursor:pointer;">Add Movie</button>
+        </div>
+      </form>
+      <p id="status" style="color:#bbb; margin-top:8px;"></p>
+    </section>
+
+    <section id="moviesList">
+      <h2>Horror movies</h2>
+      <div id="grid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:16px;"></div>
+    </section>
+  </main>
+
+  <script>
+    const grid = document.getElementById('grid');
+    const form = document.getElementById('movieForm');
+    const status = document.getElementById('status');
+    const CATEGORY = 'horror';
+
+    async function loadMovies() {
+      grid.innerHTML = '<p style="grid-column:1/-1;color:#aaa">Loading...</p>';
+      try {
+        const res = await fetch(`/api/movies?category=${CATEGORY}`);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Failed to load');
+        const movies = data.movies || [];
+        if (movies.length === 0) {
+          grid.innerHTML = '<p style="grid-column:1/-1;color:#aaa">No movies yet — add one!</p>';
+          return;
+        }
+        grid.innerHTML = movies.map(m => `
+          <div style="background:#111;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,0.6);">
+            <div style="height:260px; background:${m.poster_url ? 'url(' + m.poster_url + ') center/cover no-repeat' : '#222'}"></div>
+            <div style="padding:10px;">
+              <strong style="display:block; color:#fff">${escapeHtml(m.name)}</strong>
+              <small style="color:#aaa">${new Date(m.created_at).toLocaleString()}</small>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        grid.innerHTML = '<p style="grid-column:1/-1;color:#f88">Error loading movies</p>';
+        console.error(err);
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      status.textContent = 'Uploading...';
+      const formData = new FormData(form);
+      formData.append('category', CATEGORY);
+      try {
+        const res = await fetch('/api/movies', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        if (!data.success) {
+          status.textContent = 'Error: ' + (data.error || 'Upload failed');
+          return;
+        }
+        status.textContent = 'Added: ' + data.movie.name;
+        form.reset();
+        loadMovies();
+        setTimeout(() => status.textContent = '', 3000);
+      } catch (err) {
+        status.textContent = 'Upload error';
+        console.error(err);
+      }
+    });
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"'`=\/]/g, c =>
+        ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D;'}[c])
+      );
+    }
+
+    loadMovies();
+  </script>
+</body>
+</html>

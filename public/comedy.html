@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Comedy Movies — Movie Quiz</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    body { background: #000; color: #fff; font-family: sans-serif; }
+    .movie-card { background:#111;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,0.6); }
+    .poster img { width:100%; height:auto; display:block; }
+    table { width:100%; border-collapse: collapse; margin-top:10px; }
+    th, td { border: 1px solid #333; padding: 8px; text-align: left; }
+    th { background: #222; }
+    button { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>😂 Comedy Movies</header>
+  <main style="padding:24px; max-width:1000px; margin:0 auto;">
+    <!-- Add Movie Form -->
+    <section id="add-movie" style="margin-bottom:28px; background:rgba(255,255,255,0.02); padding:16px; border-radius:8px;">
+      <h2>Add a Comedy Movie</h2>
+      <form id="movieForm">
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <input name="name" id="name" placeholder="Movie name" required style="flex:1; padding:10px; border-radius:6px; border:1px solid #333; background:#111; color:white;">
+          <input type="file" name="poster" id="poster" accept="image/*" style="padding:10px;">
+          <button type="submit" style="padding:10px 16px; border-radius:6px; border:none; background:linear-gradient(90deg,#ff416c,#ff4b2b); color:white;">Add Movie</button>
+        </div>
+      </form>
+      <p id="status" style="color:#bbb; margin-top:8px;"></p>
+    </section>
+
+    <!-- Movies List -->
+    <section id="moviesList">
+      <h2>Comedy Movies</h2>
+      <div id="grid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:16px;"></div>
+    </section>
+
+    <!-- Quiz Section -->
+    <section style="margin-top:40px;">
+      <h2>🎯 Movie Quiz</h2>
+      <button onclick="startQuiz()" style="padding:10px 20px; border:none; border-radius:6px; background:#4CAF50; color:white;">Start Quiz</button>
+      <div id="quizArea" style="display:none; margin-top:20px;"></div>
+    </section>
+
+    <!-- Votes Table -->
+    <section style="margin-top:40px;">
+      <h2>📊 Movie Votes</h2>
+      <table id="votesTable">
+        <thead>
+          <tr>
+            <th>Movie Name</th>
+            <th>Votes</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const grid = document.getElementById('grid');
+    const form = document.getElementById('movieForm');
+    const status = document.getElementById('status');
+
+    let votes = JSON.parse(localStorage.getItem('votes') || "{}");
+    let allMovies = [];
+
+    async function loadMovies() {
+      grid.innerHTML = '<p style="grid-column:1/-1;color:#aaa">Loading...</p>';
+      try {
+        const res = await fetch('/api/movies?category=comedy');
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Failed to load');
+        allMovies = data.movies || [];
+        if (allMovies.length === 0) {
+          grid.innerHTML = '<p style="grid-column:1/-1;color:#aaa">No movies yet — add one!</p>';
+          return;
+        }
+        grid.innerHTML = allMovies.map(m => `
+          <div class="movie-card">
+            <div class="poster">${m.poster_url ? `<img src="${m.poster_url}" alt="${escapeHtml(m.name)}">` : ''}</div>
+            <div style="padding:10px;">
+              <strong>${escapeHtml(m.name)}</strong><br>
+              <button onclick="deleteMovie(${m.id})" style="margin-top:6px; background:#ff3333; border:none; padding:6px 10px; border-radius:4px; color:white;">Delete Movie</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        grid.innerHTML = '<p style="grid-column:1/-1;color:#f88">Error loading movies</p>';
+        console.error(err);
+      }
+    }
+
+    async function deleteMovie(id) {
+      if (!confirm("Are you sure you want to delete this movie?")) return;
+      try {
+        const res = await fetch(`/api/movies/${id}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          loadMovies();
+        } else {
+          alert("Failed to delete movie");
+        }
+      } catch (err) {
+        console.error(err);
+        alert("Error deleting movie");
+      }
+    }
+    window.deleteMovie = deleteMovie;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      status.textContent = 'Uploading...';
+      const formData = new FormData(form);
+      formData.append('category', 'comedy');
+      try {
+        const res = await fetch('/api/movies', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!data.success) {
+          status.textContent = 'Error: ' + (data.error || 'Upload failed');
+          return;
+        }
+        status.textContent = 'Added: ' + data.movie.name;
+        form.reset();
+        loadMovies();
+        setTimeout(() => status.textContent = '', 3000);
+      } catch (err) {
+        status.textContent = 'Upload error';
+        console.error(err);
+      }
+    });
+
+    // Quiz logic
+    let currentChampion = null;
+    let challengers = [];
+
+    function startQuiz() {
+      if (allMovies.length < 2) {
+        alert("Need at least 2 movies to start quiz");
+        return;
+      }
+      challengers = [...allMovies];
+      currentChampion = challengers.shift();
+      showNextMatch();
+      document.getElementById('quizArea').style.display = 'block';
+    }
+
+    function showNextMatch() {
+      if (challengers.length === 0) {
+        alert("Winner: " + currentChampion.name);
+        return;
+      }
+      const challenger = challengers.shift();
+      const quizArea = document.getElementById('quizArea');
+      quizArea.innerHTML = `
+        <h3>Which movie do you like more?</h3>
+        <div style="display:flex; gap:20px; flex-wrap:wrap;">
+          <div style="flex:1; text-align:center;">
+            <img src="${currentChampion.poster_url}" style="max-width:100%; border-radius:8px;"><br>
+            <button onclick="chooseWinner('champion')" style="margin-top:10px;">${escapeHtml(currentChampion.name)}</button>
+          </div>
+          <div style="flex:1; text-align:center;">
+            <img src="${challenger.poster_url}" style="max-width:100%; border-radius:8px;"><br>
+            <button onclick="chooseWinner('challenger', '${escapeHtml(challenger.name)}')" style="margin-top:10px;">${escapeHtml(challenger.name)}</button>
+          </div>
+        </div>
+      `;
+      quizArea.dataset.challenger = JSON.stringify(challenger);
+    }
+
+    function chooseWinner(choice) {
+      const challenger = JSON.parse(document.getElementById('quizArea').dataset.challenger);
+      if (choice === 'challenger') currentChampion = challenger;
+
+      // add votes
+      votes[currentChampion.name] = (votes[currentChampion.name] || 0) + 1;
+      localStorage.setItem('votes', JSON.stringify(votes));
+      renderVotes();
+
+      showNextMatch();
+    }
+    window.chooseWinner = chooseWinner;
+
+    function renderVotes() {
+      let tbody = document.querySelector("#votesTable tbody");
+      let voteEntries = Object.entries(votes).filter(([_, count]) => count > 0);
+      if (voteEntries.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="2" style="color:#aaa">No votes yet</td></tr>';
+        return;
+      }
+      tbody.innerHTML = voteEntries.map(([movie, count]) => `
+        <tr>
+          <td>${escapeHtml(movie)}</td>
+          <td>${count}</td>
+        </tr>
+      `).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"'`=\/]/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',
+        "'":'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D;'
+      }[c]));
+    }
+
+    loadMovies();
+    renderVotes();
+  </script>
+</body>
+</html>

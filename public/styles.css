@@ -1,0 +1,87 @@
+/* styles.css */
+body {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    background: radial-gradient(circle at top, #1a1a1a, #000);
+    color: white;
+}
+header {
+    text-align: center;
+    padding: 40px 20px;
+    background: linear-gradient(135deg, #ff416c, #ff4b2b);
+    font-size: 2.5em;
+    font-weight: 700;
+    letter-spacing: 1px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+    animation: slideDown 1s ease;
+}
+@keyframes slideDown {
+    from { transform: translateY(-100%); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+.categories {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 30px;
+    padding: 40px;
+}
+.category {
+    background-size: cover;
+    background-position: center;
+    height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8em;
+    font-weight: bold;
+    color: white;
+    border-radius: 15px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.4s ease, box-shadow 0.4s ease;
+}
+.category::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.2), rgba(0,0,0,0.6));
+    transition: background 0.4s ease;
+    z-index: 1;
+}
+.category::after {
+    content: attr(data-emoji);
+    position: absolute;
+    font-size: 6em;
+    opacity: 0.18;
+    z-index: 0;
+    animation: floatEmoji 6s ease-in-out infinite;
+}
+@keyframes floatEmoji {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+.category:hover::before {
+    background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,0.3));
+}
+.category:hover {
+    transform: translateY(-10px) scale(1.05);
+    box-shadow: 0 15px 35px rgba(255, 255, 255, 0.3);
+}
+footer {
+    text-align: center;
+    padding: 20px;
+    background: #111;
+    font-size: 0.9em;
+    color: #aaa;
+    border-top: 1px solid #222;
+}
+.comedy { background-image: url('https://source.unsplash.com/600x400/?comedy,movie'); }
+.horror { background-image: url('https://source.unsplash.com/600x400/?horror,movie'); }
+.action { background-image: url('https://source.unsplash.com/600x400/?action,movie'); }
+.scifi { background-image: url('https://source.unsplash.com/600x400/?science-fiction,movie'); }
+.drama { background-image: url('https://source.unsplash.com/600x400/?drama,movie'); }
+.romance { background-image: url('https://source.unsplash.com/600x400/?romance,movie'); }
